@@ -79,6 +79,8 @@ interface Live2DSpriteInit {
 
 继承自 Pixi `Sprite` 的属性同样可用：`x`、`y`、`anchor`、`scale`、`rotation`、`visible` 等。
 
+`width`、`height`、`x`、`y` 定义模型的逻辑视图，用于投影和定位，不是最终的绘制裁剪范围。绘制目标和裁剪范围由宿主 canvas 决定，因此模型的动态部件可以超出逻辑视图，但仍会被限制在 canvas 内。启用 `Config.MouseFollow` 时，请确保 canvas 覆盖希望显示的动态区域。
+
 ### 基于 Promise 的 Ready API
 
 除事件回调方式 `onLive2D('ready', callback)` 外，实例还提供了一个 async/await 友好的 API：`ready`，在模型、纹理及交互层加载完成后 resolve。
