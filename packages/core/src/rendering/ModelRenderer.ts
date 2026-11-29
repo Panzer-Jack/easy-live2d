@@ -35,10 +35,10 @@ export class ModelRenderer {
     this._vertexArray = null
   }
 
-  render(model: Live2DModel, viewport: Viewport, timeManager: TimeManager): void {
+  render(model: Live2DModel, modelViewport: Viewport, targetViewport: Viewport, timeManager: TimeManager): void {
     if (!model?.isReady)
       return
-    if (viewport.width <= 0 || viewport.height <= 0)
+    if (modelViewport.width <= 0 || modelViewport.height <= 0 || targetViewport.width <= 0 || targetViewport.height <= 0)
       return
 
     timeManager.update()
@@ -50,12 +50,12 @@ export class ModelRenderer {
     const cubismModel = model.getModel()
 
     if (cubismModel) {
-      if (viewport.width < viewport.height) {
+      if (modelViewport.width < modelViewport.height) {
         // 竖屏：压缩纵向，保持横向
-        projection.scale(1.0, viewport.width / viewport.height)
+        projection.scale(1.0, modelViewport.width / modelViewport.height)
       } else {
         // 横屏：压缩横向，保持纵向
-        projection.scale(viewport.height / viewport.width, 1.0)
+        projection.scale(modelViewport.height / modelViewport.width, 1.0)
       }
 
       projection.multiplyByMatrix(this._viewTransform.viewMatrix)
@@ -64,9 +64,11 @@ export class ModelRenderer {
     const gl = this._gl
     if (gl) {
       this._saveGlState(gl)
-      const glViewport = this._toGlViewport(gl, viewport)
-      const scissorViewport = this._getScissorViewport(gl, glViewport)
-      if (scissorViewport.width <= 0 || scissorViewport.height <= 0) {
+      // 保留精灵尺寸对应的投影，但绘制到完整画布，避免鼠标跟随超出精灵边界。
+      const glTargetViewport = this._toGlViewport(gl, targetViewport)
+      const glModelViewport = this._toGlViewport(gl, modelViewport)
+      const clipViewport = this._getScissorViewport(gl, glTargetViewport)
+      if (clipViewport.width <= 0 || clipViewport.height <= 0) {
         this._restoreGlState(gl)
         return
       }
@@ -74,13 +76,13 @@ export class ModelRenderer {
       try {
         // Cubism 会重设顶点属性指针，使用独立 VAO 避免改写 Pixi 的几何缓存。
         gl.bindVertexArray(this._vertexArray)
-        this._prepareFrame(gl, glViewport, scissorViewport)
-        model.draw(projection, this._frameBuffer!, glViewport)
+        this._prepareFrame(gl, glTargetViewport, clipViewport)
+        model.draw(projection, this._frameBuffer!, glTargetViewport, glModelViewport)
       } finally {
         this._restoreGlState(gl)
       }
     } else {
-      model.draw(projection, this._frameBuffer!, viewport)
+      model.draw(projection, this._frameBuffer!, modelViewport)
     }
   }
 
@@ -185,16 +187,16 @@ export class ModelRenderer {
   private _prepareFrame(
     gl: WebGLRenderingContext,
     viewport: Viewport,
-    scissorViewport: Viewport,
+    clipViewport: Viewport,
   ): void {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._frameBuffer)
     gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height)
     gl.enable(gl.SCISSOR_TEST)
     gl.scissor(
-      scissorViewport.x,
-      scissorViewport.y,
-      scissorViewport.width,
-      scissorViewport.height,
+      clipViewport.x,
+      clipViewport.y,
+      clipViewport.width,
+      clipViewport.height,
     )
     gl.clearDepth(1.0)
     gl.enable(gl.DEPTH_TEST)

@@ -200,13 +200,27 @@ export class Live2DModel extends CubismUserModel {
     this._model.update()
   }
 
-  draw(matrix: CubismMatrix44, frameBuffer: WebGLFramebuffer, viewport: Viewport): void {
+  draw(
+    matrix: CubismMatrix44,
+    frameBuffer: WebGLFramebuffer,
+    targetViewport: Viewport,
+    modelViewport: Viewport = targetViewport,
+  ): void {
     if (!this._model || !this._ready)
       return
     matrix.multiplyByMatrix(this._modelMatrix)
+    const scaleX = modelViewport.width / targetViewport.width
+    const scaleY = modelViewport.height / targetViewport.height
+    const translateX = (2 * (modelViewport.x + modelViewport.width / 2 - targetViewport.x) / targetViewport.width) - 1
+    const translateY = (2 * (modelViewport.y + modelViewport.height / 2 - targetViewport.y) / targetViewport.height) - 1
+    if (scaleX !== 1 || scaleY !== 1 || translateX !== 0 || translateY !== 0) {
+      // 在模型布局后映射输出，保持 x/y 和尺寸语义，同时允许动态部件在画布内延伸。
+      matrix.scaleRelative(scaleX, scaleY)
+      matrix.translateRelative(translateX, translateY)
+    }
     this.getRenderer().setMvpMatrix(matrix)
-    this.getRenderer().setRenderTargetSize(viewport.width, viewport.height)
-    this.getRenderer().setRenderState(frameBuffer, [viewport.x, viewport.y, viewport.width, viewport.height])
+    this.getRenderer().setRenderTargetSize(targetViewport.width, targetViewport.height)
+    this.getRenderer().setRenderState(frameBuffer, [targetViewport.x, targetViewport.y, targetViewport.width, targetViewport.height])
     this.getRenderer().drawModel()
   }
 
