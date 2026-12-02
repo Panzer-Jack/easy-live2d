@@ -15,6 +15,43 @@ test('sizes the mask buffers from distinct drawable and offscreen clipping group
   expect(Array.from(shared)).toEqual([2, 1])
 })
 
+test('uses the canvas render target when a smaller positioned sprite follows the pointer', async ({ page }) => {
+  await page.goto('/regression/')
+  await page.waitForFunction(() => !!(window as any).regression)
+  await page.evaluate(async () => {
+    const r = (window as any).regression
+    await r.load('/SdkResources/Hiyori/Hiyori.model3.json')
+    const sprite = r.sprites[0]
+    sprite.width = 320
+    sprite.height = 320
+    sprite.position.set(160, 160)
+  })
+  await page.mouse.move(320, 320)
+  await page.mouse.down()
+  await page.mouse.move(639, 320)
+  const renderState = await page.evaluate(() => {
+    const r = (window as any).regression
+
+    const sprite = r.sprites[0]
+    const modelRenderer = sprite._model.getRenderer()
+    let viewport: number[] | undefined
+    const setRenderState = modelRenderer.setRenderState
+    modelRenderer.setRenderState = function (...args: [WebGLFramebuffer, number[]]) {
+      viewport = args[1]
+      return setRenderState.call(this, ...args)
+    }
+    try {
+      r.app.render()
+    } finally {
+      modelRenderer.setRenderState = setRenderState
+    }
+    return viewport
+  })
+  await page.mouse.up()
+
+  expect(renderState).toEqual([0, 0, 640, 640])
+})
+
 for (const name of ['Hiyori', 'Haru', 'Rice', 'Ren']) {
   test(`${name}: renders, animates, resizes and shares the Pixi context`, async ({ page }, testInfo) => {
     const errors: string[] = []

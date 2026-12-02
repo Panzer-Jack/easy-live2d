@@ -1,10 +1,10 @@
 import type { ICubismModelSetting } from '@Framework/icubismmodelsetting'
-import type { CubismMatrix44 } from '@Framework/math/cubismmatrix44'
 import type { EventBus } from '../core/EventBus'
 import type { ExpressionInfo, MotionInfo, ParameterValueRange, Viewport } from '../core/types'
 import type { IRedirectPath } from '../utils/cubismSetting'
 import type { BeforePhysicsHook } from './BeforePhysicsHook'
 import { CubismFramework } from '@Framework/live2dcubismframework'
+import { CubismMatrix44 } from '@Framework/math/cubismmatrix44'
 import { CubismUserModel } from '@Framework/model/cubismusermodel'
 import { sound } from '@pixi/sound'
 import { initializeCubismShaders } from '../rendering/CubismShaders'
@@ -200,13 +200,30 @@ export class Live2DModel extends CubismUserModel {
     this._model.update()
   }
 
-  draw(matrix: CubismMatrix44, frameBuffer: WebGLFramebuffer, viewport: Viewport): void {
+  draw(
+    matrix: CubismMatrix44,
+    frameBuffer: WebGLFramebuffer,
+    targetViewport: Viewport,
+    modelViewport: Viewport = targetViewport,
+  ): void {
     if (!this._model || !this._ready)
       return
     matrix.multiplyByMatrix(this._modelMatrix)
+    const scaleX = modelViewport.width / targetViewport.width
+    const scaleY = modelViewport.height / targetViewport.height
+    const translateX = (2 * (modelViewport.x + modelViewport.width / 2 - targetViewport.x) / targetViewport.width) - 1
+    const translateY = (2 * (modelViewport.y + modelViewport.height / 2 - targetViewport.y) / targetViewport.height) - 1
+    if (scaleX !== 1 || scaleY !== 1 || translateX !== 0 || translateY !== 0) {
+      // 将模型视口映射到画布。映射矩阵先缩放后平移，并左乘到现有 MVP 上，
+      // 使平移作用于 NDC 空间，避免 sprite 的 x/y 移动被宽高比缩放。
+      const viewportMap = new CubismMatrix44()
+      viewportMap.scale(scaleX, scaleY)
+      viewportMap.translate(translateX, translateY)
+      CubismMatrix44.multiply(matrix.getArray(), viewportMap.getArray(), matrix.getArray())
+    }
     this.getRenderer().setMvpMatrix(matrix)
-    this.getRenderer().setRenderTargetSize(viewport.width, viewport.height)
-    this.getRenderer().setRenderState(frameBuffer, [viewport.x, viewport.y, viewport.width, viewport.height])
+    this.getRenderer().setRenderTargetSize(targetViewport.width, targetViewport.height)
+    this.getRenderer().setRenderState(frameBuffer, [targetViewport.x, targetViewport.y, targetViewport.width, targetViewport.height])
     this.getRenderer().drawModel()
   }
 

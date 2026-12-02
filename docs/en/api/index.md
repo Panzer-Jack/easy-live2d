@@ -79,6 +79,8 @@ interface Live2DSpriteInit {
 
 Inherited Pixi `Sprite` properties also work: `x`, `y`, `anchor`, `scale`, `rotation`, `visible`, etc.
 
+`width`, `height`, `x`, and `y` define the model's logical viewport for projection and positioning; they are not the final drawing clip. The host canvas provides the drawing target and clipping boundary, so dynamic parts may extend beyond the logical viewport while remaining clipped to the canvas. When `Config.MouseFollow` is enabled, make sure the canvas covers the dynamic area you want to display.
+
 ### Promise-based Ready API
 
 In addition to the event-based `onLive2D('ready', callback)` pattern, the instance exposes one async/await-friendly API: `ready`, which resolves when the model, textures, and interaction layer have finished loading.

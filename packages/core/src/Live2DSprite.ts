@@ -473,11 +473,11 @@ export class Live2DSprite extends Sprite {
     this._pointerHandler.attach()
   }
 
-  private update(viewport: Viewport | null): void {
-    if (!this._model?.isReady || !this._modelRenderer || !viewport)
+  private update(modelViewport: Viewport | null): void {
+    if (!this._model?.isReady || !this._modelRenderer || !modelViewport)
       return
     try {
-      this._modelRenderer.render(this._model, viewport, this._ctx.timeManager)
+      this._modelRenderer.render(this._model, modelViewport, this.getCanvasViewport(), this._ctx.timeManager)
     } finally {
       // 通知 Pixi 重新绑定缓存的 GL 状态，避免后续精灵沿用 Cubism 修改过的绑定。
       if ('gl' in this.renderer) {
